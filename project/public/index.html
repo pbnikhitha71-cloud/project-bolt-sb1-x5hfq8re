@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UniSphere - Smart Campus Management System</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f704f'/%3E%3Ctext x='50' y='68' font-size='55' font-weight='800' fill='white' text-anchor='middle' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <nav class="landing-nav" id="nav">
+    <a href="/" class="nav-logo">
+      <div class="logo-icon">U</div>
+      <span>UniSphere</span>
+    </a>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#about">About</a>
+      <a href="/login.html" class="btn btn-ghost btn-sm">Login</a>
+      <a href="/register.html" class="btn btn-primary btn-sm">Get Started</a>
+    </div>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-tagline">One Campus. Endless Connections.</div>
+      <h1>Transform Your Campus with <span class="gradient-text">UniSphere</span></h1>
+      <p>A centralized digital platform connecting students, faculty, and administrators. Manage complaints, lost and found, resource bookings, and campus events all in one place.</p>
+      <div class="hero-cta">
+        <a href="/register.html" class="btn btn-primary btn-lg">Get Started Free</a>
+        <a href="/login.html" class="btn btn-light btn-lg">Sign In</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="features">
+    <div class="section-header">
+      <h2>Everything Your Campus Needs</h2>
+      <p>Four powerful modules designed to reduce manual work and make campus services accessible through one unified platform.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon teal">⚠</div>
+        <h3>Smart Complaint Management</h3>
+        <p>Submit, track, and resolve campus complaints with automated ID generation, category filtering, and real-time status updates.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon blue">🔍</div>
+        <h3>Lost and Found Portal</h3>
+        <p>Report lost or found items with photos, search by name and category, and connect with others through secure in-app messaging.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon amber">📅</div>
+        <h3>Resource Booking</h3>
+        <p>Book seminar halls, classrooms, and laboratories with conflict detection. Admins approve or reject requests with one click.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon green">🎉</div>
+        <h3>Events and Announcements</h3>
+        <p>Stay updated with campus events, register with one tap, and never miss important college announcements.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="features" id="about" style="padding-top: 0;">
+    <div class="section-header">
+      <h2>Built for Everyone on Campus</h2>
+      <p>Role-based access control ensures every user sees exactly what they need.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card" style="text-align: center;">
+        <div class="feature-icon teal" style="margin: 0 auto var(--space-5);">🎓</div>
+        <h3>Students</h3>
+        <p>Personalized dashboard, submit complaints, report lost items, book resources, and register for events.</p>
+      </div>
+      <div class="feature-card" style="text-align: center;">
+        <div class="feature-icon blue" style="margin: 0 auto var(--space-5);">📚</div>
+        <h3>Faculty</h3>
+        <p>View assigned complaints, update progress, review booking requests, and manage your workload efficiently.</p>
+      </div>
+      <div class="feature-card" style="text-align: center;">
+        <div class="feature-icon amber" style="margin: 0 auto var(--space-5);">⚙</div>
+        <h3>Administrators</h3>
+        <p>Manage all accounts, assign complaints, approve bookings, create events, and publish announcements.</p>
+      </div>
+    </div>
+  </section>
+
+  <footer style="background: var(--gray-900); color: var(--gray-400); text-align: center; padding: var(--space-12) var(--space-8); margin-top: var(--space-12);">
+    <div style="max-width: 600px; margin: 0 auto;">
+      <div style="font-size: 1.5rem; font-weight: 700; color: white; margin-bottom: var(--space-3);">UniSphere</div>
+      <p style="font-size: 0.9rem; margin-bottom: var(--space-4);">One Campus. Endless Connections.</p>
+      <p style="font-size: 0.85rem;">Smart Campus Management System &copy; 2024 UniSphere. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script>
+    window.addEventListener('scroll', () => {
+      const nav = document.getElementById('nav');
+      if (window.scrollY > 20) nav.classList.add('scrolled');
+      else nav.classList.remove('scrolled');
+    });
+
+    // Redirect if already logged in
+    fetch('/api/auth/me', { credentials: 'same-origin' }).then(r => r.json()).then(data => {
+      if (data.user) {
+        if (data.user.role === 'admin') window.location.href = '/admin/dashboard.html';
+        else if (data.user.role === 'faculty') window.location.href = '/faculty/dashboard.html';
+        else window.location.href = '/student/dashboard.html';
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>

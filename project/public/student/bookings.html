@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bookings - UniSphere</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f704f'/%3E%3Ctext x='50' y='68' font-size='55' font-weight='800' fill='white' text-anchor='middle' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <div class="content-area">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-3);">
+          <div>
+            <h1 class="page-title">Resource Booking</h1>
+            <p class="page-subtitle" style="margin-bottom: 0;">Book seminar halls, classrooms, and laboratories</p>
+          </div>
+          <button class="btn btn-primary" onclick="Modal.open('new-booking-modal')">+ New Booking</button>
+        </div>
+
+        <div class="panel" style="margin-bottom: var(--space-6);">
+          <div class="panel-header"><h3>Your Bookings</h3></div>
+          <div id="bookings-list">
+            <div class="loading-container"><div class="spinner"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Booking Modal -->
+  <div class="modal-overlay" id="new-booking-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Book a Resource</h3>
+        <button class="modal-close" onclick="Modal.close('new-booking-modal')">&times;</button>
+      </div>
+      <form id="new-booking-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Resource Type <span class="required">*</span></label>
+            <select class="form-control" id="b-type" required onchange="updateResourceOptions()">
+              <option value="">Select type</option>
+              <option value="Seminar Hall">Seminar Hall</option>
+              <option value="Classroom">Classroom</option>
+              <option value="Laboratory">Laboratory</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Resource <span class="required">*</span></label>
+            <select class="form-control" id="b-resource" required onchange="checkAvailability()">
+              <option value="">Select resource type first</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Date <span class="required">*</span></label>
+              <input type="date" class="form-control" id="b-date" required onchange="checkAvailability()">
+            </div>
+            <div class="form-group">
+              <label>Start Time <span class="required">*</span></label>
+              <input type="time" class="form-control" id="b-start" required onchange="checkAvailability()">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>End Time <span class="required">*</span></label>
+            <input type="time" class="form-control" id="b-end" required onchange="checkAvailability()">
+          </div>
+          <div id="availability-info"></div>
+          <div class="form-group">
+            <label>Purpose <span class="required">*</span></label>
+            <textarea class="form-control" id="b-purpose" placeholder="Why do you need this resource?" required></textarea>
+          </div>
+          <div id="form-alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="Modal.close('new-booking-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submit-btn">Submit Booking</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    const RESOURCES = {
+      'Seminar Hall': ['Main Auditorium', 'Seminar Hall A', 'Seminar Hall B', 'Conference Room'],
+      'Classroom': ['Room 101', 'Room 102', 'Room 201', 'Room 202', 'Room 301'],
+      'Laboratory': ['Computer Lab 1', 'Computer Lab 2', 'Physics Lab', 'Chemistry Lab', 'Electronics Lab'],
+    };
+
+    (async () => {
+      const user = await Auth.requireRole(['student']);
+      if (!user) return;
+      Sidebar.init('student');
+      Topbar.init('Bookings');
+      Sidebar.setUserInfo(user);
+      Sidebar.bindMobile();
+      document.getElementById('b-date').min = new Date().toISOString().split('T')[0];
+      loadBookings();
+    })();
+
+    function updateResourceOptions() {
+      const type = document.getElementById('b-type').value;
+      const select = document.getElementById('b-resource');
+      select.innerHTML = '<option value="">Select resource</option>';
+      if (type && RESOURCES[type]) {
+        RESOURCES[type].forEach(r => {
+          const opt = document.createElement('option');
+          opt.value = r;
+          opt.textContent = r;
+          select.appendChild(opt);
+        });
+      }
+      document.getElementById('availability-info').innerHTML = '';
+    }
+
+    async function checkAvailability() {
+      const resource = document.getElementById('b-resource').value;
+      const date = document.getElementById('b-date').value;
+      const start = document.getElementById('b-start').value;
+      const end = document.getElementById('b-end').value;
+      const info = document.getElementById('availability-info');
+
+      if (!resource || !date || !start || !end) {
+        info.innerHTML = '';
+        return;
+      }
+
+      try {
+        const data = await API.get(`/bookings/availability?resource_name=${encodeURIComponent(resource)}&booking_date=${date}`);
+        if (data.booked_slots.length === 0) {
+          info.innerHTML = '<div class="alert alert-success">No existing bookings for this date. Resource is available.</div>';
+        } else {
+          const conflicts = data.booked_slots.filter(s => s.start_time < end && s.end_time > start);
+          if (conflicts.length > 0) {
+            info.innerHTML = `<div class="alert alert-error">This resource has an approved booking that overlaps your selected time. Please choose a different time.</div>`;
+          } else {
+            info.innerHTML = `<div class="alert alert-info">Booked slots on this date: ${data.booked_slots.map(s => `${s.start_time}-${s.end_time}`).join(', ')}</div>`;
+          }
+        }
+      } catch {
+        info.innerHTML = '';
+      }
+    }
+
+    async function loadBookings() {
+      const list = document.getElementById('bookings-list');
+      try {
+        const data = await API.get('/bookings');
+        if (data.bookings.length === 0) {
+          UI.showEmpty(list, '📅', 'No Bookings', 'You haven\'t made any booking requests yet.');
+          return;
+        }
+        list.innerHTML = `
+          <table>
+            <thead>
+              <tr><th>Resource</th><th>Type</th><th>Date</th><th>Time</th><th>Purpose</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+              ${data.bookings.map(b => `
+                <tr>
+                  <td><strong>${UI.escape(b.resource_name)}</strong></td>
+                  <td>${UI.escape(b.resource_type)}</td>
+                  <td>${UI.formatDate(b.booking_date)}</td>
+                  <td>${b.start_time} - ${b.end_time}</td>
+                  <td style="max-width: 200px;">${UI.escape(b.purpose.substring(0, 60))}${b.purpose.length > 60 ? '...' : ''}</td>
+                  <td>${UI.badge(b.status)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } catch (err) {
+        UI.showEmpty(list, '⚠', 'Error', err.message);
+      }
+    }
+
+    document.getElementById('new-booking-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alert = document.getElementById('form-alert');
+      const btn = document.getElementById('submit-btn');
+      alert.innerHTML = '';
+      btn.disabled = true;
+      btn.textContent = 'Submitting...';
+
+      try {
+        await API.post('/bookings', {
+          resource_type: document.getElementById('b-type').value,
+          resource_name: document.getElementById('b-resource').value,
+          booking_date: document.getElementById('b-date').value,
+          start_time: document.getElementById('b-start').value,
+          end_time: document.getElementById('b-end').value,
+          purpose: document.getElementById('b-purpose').value,
+        });
+        Toast.show('Booking request submitted!', 'success');
+        Modal.close('new-booking-modal');
+        document.getElementById('new-booking-form').reset();
+        document.getElementById('availability-info').innerHTML = '';
+        loadBookings();
+      } catch (err) {
+        alert.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Booking';
+      }
+    });
+  </script>
+</body>
+</html>

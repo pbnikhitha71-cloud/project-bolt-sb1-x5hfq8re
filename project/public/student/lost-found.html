@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lost & Found - UniSphere</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f704f'/%3E%3Ctext x='50' y='68' font-size='55' font-weight='800' fill='white' text-anchor='middle' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <div class="content-area">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-3);">
+          <div>
+            <h1 class="page-title">Lost & Found Portal</h1>
+            <p class="page-subtitle" style="margin-bottom: 0;">Report and search for lost or found items</p>
+          </div>
+          <button class="btn btn-primary" onclick="Modal.open('new-item-modal')">+ Report Item</button>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" class="search-input" id="search" placeholder="Search by item name..." oninput="debouncedLoad()">
+          <select id="filter-type" onchange="loadItems()">
+            <option value="all">All Types</option>
+            <option value="lost">Lost</option>
+            <option value="found">Found</option>
+          </select>
+          <select id="filter-category" onchange="loadItems()">
+            <option value="all">All Categories</option>
+            <option value="Electronics">Electronics</option>
+            <option value="Books">Books</option>
+            <option value="Clothing">Clothing</option>
+            <option value="Documents">Documents</option>
+            <option value="Keys">Keys</option>
+            <option value="Wallet">Wallet</option>
+            <option value="Accessories">Accessories</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="item-grid" id="items-grid">
+          <div class="loading-container"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Item Modal -->
+  <div class="modal-overlay" id="new-item-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Report Lost/Found Item</h3>
+        <button class="modal-close" onclick="Modal.close('new-item-modal')">&times;</button>
+      </div>
+      <form id="new-item-form">
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Type <span class="required">*</span></label>
+            <select class="form-control" id="i-type" required>
+              <option value="">Select type</option>
+              <option value="lost">Lost Item</option>
+              <option value="found">Found Item</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Item Name <span class="required">*</span></label>
+              <input type="text" class="form-control" id="i-name" placeholder="e.g. Black Backpack" required>
+            </div>
+            <div class="form-group">
+              <label>Category <span class="required">*</span></label>
+              <select class="form-control" id="i-category" required>
+                <option value="">Select category</option>
+                <option value="Electronics">Electronics</option>
+                <option value="Books">Books</option>
+                <option value="Clothing">Clothing</option>
+                <option value="Documents">Documents</option>
+                <option value="Keys">Keys</option>
+                <option value="Wallet">Wallet</option>
+                <option value="Accessories">Accessories</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Description</label>
+            <textarea class="form-control" id="i-desc" placeholder="Describe the item (color, brand, distinctive features)"></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Location</label>
+              <input type="text" class="form-control" id="i-location" placeholder="Where was it lost/found?">
+            </div>
+            <div class="form-group">
+              <label>Date <span class="required">*</span></label>
+              <input type="date" class="form-control" id="i-date" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Contact Info</label>
+            <input type="text" class="form-control" id="i-contact" placeholder="Phone or email for contact">
+          </div>
+          <div class="form-group">
+            <label>Item Image</label>
+            <input type="file" class="form-control" id="i-image" accept="image/*">
+          </div>
+          <div id="form-alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" onclick="Modal.close('new-item-modal')">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="submit-btn">Report Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Item Detail Modal -->
+  <div class="modal-overlay" id="item-detail-modal">
+    <div class="modal" style="max-width: 600px;">
+      <div class="modal-header">
+        <h3>Item Details</h3>
+        <button class="modal-close" onclick="Modal.close('item-detail-modal')">&times;</button>
+      </div>
+      <div class="modal-body" id="item-detail-body"></div>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let debounceTimer;
+
+    function debouncedLoad() {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(loadItems, 300);
+    }
+
+    (async () => {
+      const user = await Auth.requireRole(['student']);
+      if (!user) return;
+      Sidebar.init('student');
+      Topbar.init('Lost & Found');
+      Sidebar.setUserInfo(user);
+      Sidebar.bindMobile();
+      document.getElementById('i-date').value = new Date().toISOString().split('T')[0];
+      loadItems();
+    })();
+
+    async function loadItems() {
+      const grid = document.getElementById('items-grid');
+      const search = document.getElementById('search').value;
+      const type = document.getElementById('filter-type').value;
+      const cat = document.getElementById('filter-category').value;
+
+      UI.showLoading(grid);
+
+      try {
+        let url = '/lost-found?';
+        if (search) url += `search=${encodeURIComponent(search)}&`;
+        if (type !== 'all') url += `type=${type}&`;
+        if (cat !== 'all') url += `category=${encodeURIComponent(cat)}&`;
+        const data = await API.get(url);
+
+        if (data.items.length === 0) {
+          UI.showEmpty(grid, '🔍', 'No Items Found', 'No items match your search. Try adjusting filters.');
+          return;
+        }
+
+        grid.innerHTML = data.items.map(item => `
+          <div class="item-card" onclick="viewItem(${item.id})">
+            ${item.image_path
+              ? `<img src="${item.image_path}" class="item-card-image" alt="${UI.escape(item.item_name)}">`
+              : `<div class="item-card-placeholder">📦</div>`}
+            <div class="item-card-body">
+              <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: var(--space-2);">
+                <h4>${UI.escape(item.item_name)}</h4>
+                <span class="badge ${item.type === 'lost' ? 'badge-lost' : 'badge-found'}">${item.type}</span>
+              </div>
+              <div class="meta"><strong>Category:</strong> ${UI.escape(item.category)}</div>
+              <div class="meta"><strong>Location:</strong> ${UI.escape(item.location || 'Unknown')}</div>
+              <div class="meta"><strong>Date:</strong> ${UI.formatDate(item.date_reported)}</div>
+              <div class="meta" style="margin-top: var(--space-2); color: var(--gray-400);">Reported by ${UI.escape(item.reporter_name)}</div>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        UI.showEmpty(grid, '⚠', 'Error', err.message);
+      }
+    }
+
+    async function viewItem(id) {
+      const body = document.getElementById('item-detail-body');
+      body.innerHTML = '<div class="loading-container"><div class="spinner"></div></div>';
+      Modal.open('item-detail-modal');
+
+      try {
+        const data = await API.get(`/lost-found/${id}`);
+        const item = data.item;
+
+        body.innerHTML = `
+          ${item.image_path
+            ? `<img src="${item.image_path}" style="width: 100%; max-height: 300px; object-fit: cover; border-radius: var(--radius-md); margin-bottom: var(--space-5);" alt="${UI.escape(item.item_name)}">`
+            : ''}
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4);">
+            <h4>${UI.escape(item.item_name)}</h4>
+            <span class="badge ${item.type === 'lost' ? 'badge-lost' : 'badge-found'}">${item.type}</span>
+          </div>
+          <div style="display: grid; gap: var(--space-3); font-size: 0.9rem; margin-bottom: var(--space-5);">
+            <div><strong>Category:</strong> ${UI.escape(item.category)}</div>
+            <div><strong>Location:</strong> ${UI.escape(item.location || 'Unknown')}</div>
+            <div><strong>Date:</strong> ${UI.formatDate(item.date_reported)}</div>
+            <div><strong>Contact:</strong> ${UI.escape(item.contact || 'Not provided')}</div>
+            ${item.description ? `<div><strong>Description:</strong><br>${UI.escape(item.description)}</div>` : ''}
+            <div><strong>Reported by:</strong> ${UI.escape(item.reporter_name)}</div>
+          </div>
+          ${data.messages.length > 0 ? `
+            <h4 style="margin-bottom: var(--space-3);">Messages</h4>
+            <div style="max-height: 200px; overflow-y: auto; margin-bottom: var(--space-4);">
+              ${data.messages.map(m => `
+                <div style="padding: var(--space-3); background: var(--gray-50); border-radius: var(--radius-sm); margin-bottom: var(--space-2);">
+                  <div style="font-size: 0.8rem; color: var(--gray-500); margin-bottom: 4px;">
+                    <strong>${UI.escape(m.sender_name)}</strong> &rarr; ${UI.escape(m.receiver_name)} | ${UI.timeAgo(m.created_at)}
+                  </div>
+                  <div style="font-size: 0.9rem;">${UI.escape(m.message)}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+          <div class="form-group">
+            <label>Send a message to ${UI.escape(item.reporter_name)}</label>
+            <textarea class="form-control" id="msg-input" placeholder="Type your message..." rows="3"></textarea>
+          </div>
+          <button class="btn btn-primary btn-block" onclick="sendMessage(${item.user_id}, ${item.id})">Send Message</button>
+        `;
+      } catch (err) {
+        body.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      }
+    }
+
+    async function sendMessage(receiverId, itemId) {
+      const input = document.getElementById('msg-input');
+      const msg = input.value.trim();
+      if (!msg) {
+        Toast.show('Please enter a message', 'error');
+        return;
+      }
+      try {
+        await API.post(`/lost-found/${itemId}/messages`, { receiver_id: receiverId, message: msg });
+        Toast.show('Message sent!', 'success');
+        input.value = '';
+        viewItem(itemId);
+      } catch (err) {
+        Toast.show(err.message, 'error');
+      }
+    }
+
+    document.getElementById('new-item-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alert = document.getElementById('form-alert');
+      const btn = document.getElementById('submit-btn');
+      alert.innerHTML = '';
+      btn.disabled = true;
+      btn.textContent = 'Reporting...';
+
+      try {
+        const formData = new FormData();
+        formData.append('type', document.getElementById('i-type').value);
+        formData.append('item_name', document.getElementById('i-name').value);
+        formData.append('category', document.getElementById('i-category').value);
+        formData.append('description', document.getElementById('i-desc').value);
+        formData.append('location', document.getElementById('i-location').value);
+        formData.append('date_reported', document.getElementById('i-date').value);
+        formData.append('contact', document.getElementById('i-contact').value);
+        const img = document.getElementById('i-image').files[0];
+        if (img) formData.append('image', img);
+
+        await API.upload('/lost-found', formData);
+        Toast.show('Item reported successfully!', 'success');
+        Modal.close('new-item-modal');
+        document.getElementById('new-item-form').reset();
+        document.getElementById('i-date').value = new Date().toISOString().split('T')[0];
+        loadItems();
+      } catch (err) {
+        alert.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Report Item';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register - UniSphere</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f704f'/%3E%3Ctext x='50' y='68' font-size='55' font-weight='800' fill='white' text-anchor='middle' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card" style="max-width: 540px;">
+      <div class="logo">
+        <div class="logo-icon">U</div>
+        <h2>Create Account</h2>
+        <p class="subtitle">Join UniSphere and connect with your campus</p>
+      </div>
+
+      <div class="auth-role-tabs">
+        <div class="auth-role-tab active" data-role="student">Student</div>
+        <div class="auth-role-tab" data-role="faculty">Faculty</div>
+      </div>
+
+      <div id="alert-box"></div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label>Full Name <span class="required">*</span></label>
+          <input type="text" class="form-control" id="full_name" placeholder="John Doe" required>
+        </div>
+        <div class="form-group">
+          <label>Email Address <span class="required">*</span></label>
+          <input type="email" class="form-control" id="email" placeholder="you@unisphere.edu" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Password <span class="required">*</span></label>
+            <input type="password" class="form-control" id="password" placeholder="Min 6 characters" minlength="6" required>
+          </div>
+          <div class="form-group">
+            <label>Phone</label>
+            <input type="text" class="form-control" id="phone" placeholder="+1 234 567 8900">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" id="student-id-group">
+            <label>Student ID</label>
+            <input type="text" class="form-control" id="student_id" placeholder="STU2024001">
+          </div>
+          <div class="form-group" id="dept-group">
+            <label>Department</label>
+            <input type="text" class="form-control" id="department" placeholder="Computer Science">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block btn-lg" id="submit-btn">Create Account</button>
+      </form>
+
+      <p style="text-align: center; margin-top: var(--space-6); color: var(--gray-500); font-size: 0.9rem;">
+        Already have an account? <a href="/login.html">Sign in</a>
+      </p>
+    </div>
+  </div>
+
+  <script src="/js/app.js"></script>
+  <script>
+    let selectedRole = 'student';
+
+    document.querySelectorAll('.auth-role-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.auth-role-tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        selectedRole = tab.dataset.role;
+
+        const studentIdGroup = document.getElementById('student-id-group');
+        if (selectedRole === 'faculty') {
+          studentIdGroup.querySelector('label').textContent = 'Employee ID';
+          studentIdGroup.querySelector('input').placeholder = 'FAC2024001';
+        } else {
+          studentIdGroup.querySelector('label').textContent = 'Student ID';
+          studentIdGroup.querySelector('input').placeholder = 'STU2024001';
+        }
+      });
+    });
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const alertBox = document.getElementById('alert-box');
+      const btn = document.getElementById('submit-btn');
+
+      const data = {
+        full_name: document.getElementById('full_name').value,
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value,
+        phone: document.getElementById('phone').value,
+        department: document.getElementById('department').value,
+        student_id: document.getElementById('student_id').value,
+        role: selectedRole,
+      };
+
+      alertBox.innerHTML = '';
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+
+      try {
+        await API.post('/auth/register', data);
+        if (selectedRole === 'faculty') window.location.href = '/faculty/dashboard.html';
+        else window.location.href = '/student/dashboard.html';
+      } catch (err) {
+        alertBox.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+      }
+    });
+
+    fetch('/api/auth/me', { credentials: 'same-origin' }).then(r => r.json()).then(data => {
+      if (data.user) {
+        if (data.user.role === 'admin') window.location.href = '/admin/dashboard.html';
+        else if (data.user.role === 'faculty') window.location.href = '/faculty/dashboard.html';
+        else window.location.href = '/student/dashboard.html';
+      }
+    }).catch(() => {});
+  </script>
+</body>
+</html>

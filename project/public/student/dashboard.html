@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard - UniSphere</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%230f704f'/%3E%3Ctext x='50' y='68' font-size='55' font-weight='800' fill='white' text-anchor='middle' font-family='sans-serif'%3EU%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app-layout">
+    <div class="main-content">
+      <div class="content-area" id="content">
+        <div class="loading-container"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/app.js"></script>
+  <script>
+    (async () => {
+      const user = await Auth.requireRole(['student']);
+      if (!user) return;
+
+      Sidebar.init('student');
+      Topbar.init('Dashboard');
+      Sidebar.setUserInfo(user);
+
+      const content = document.getElementById('content');
+      content.innerHTML = `
+        <h1 class="page-title">Welcome, ${UI.escape(user.full_name.split(' ')[0])}!</h1>
+        <p class="page-subtitle">Here's what's happening on your campus today.</p>
+
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card"><div class="stat-icon teal">⚠</div><div class="stat-info"><h3 id="stat-total">-</h3><p>Total Complaints</p></div></div>
+          <div class="stat-card"><div class="stat-icon amber">⏳</div><div class="stat-info"><h3 id="stat-pending">-</h3><p>Pending</p></div></div>
+          <div class="stat-card"><div class="stat-icon green">✓</div><div class="stat-info"><h3 id="stat-resolved">-</h3><p>Resolved</p></div></div>
+          <div class="stat-card"><div class="stat-icon blue">📅</div><div class="stat-info"><h3 id="stat-bookings">-</h3><p>Upcoming Bookings</p></div></div>
+        </div>
+
+        <div class="quick-grid">
+          <a href="/student/complaints.html" class="quick-card">
+            <div class="quick-card-icon teal">⚠</div>
+            <h4>Complaints</h4>
+            <p>Submit and track your campus complaints</p>
+          </a>
+          <a href="/student/lost-found.html" class="quick-card">
+            <div class="quick-card-icon blue">🔍</div>
+            <h4>Lost & Found</h4>
+            <p>Report or search for lost and found items</p>
+          </a>
+          <a href="/student/bookings.html" class="quick-card">
+            <div class="quick-card-icon amber">📅</div>
+            <h4>Bookings</h4>
+            <p>Book seminar halls, classrooms, and labs</p>
+          </a>
+          <a href="/student/events.html" class="quick-card">
+            <div class="quick-card-icon green">🎉</div>
+            <h4>Events</h4>
+            <p>Discover and register for campus events</p>
+          </a>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Recent Announcements</h3>
+            <a href="/student/announcements.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div id="announcements"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h3>Registered Events</h3>
+            <a href="/student/events.html" class="btn btn-ghost btn-sm">View All</a>
+          </div>
+          <div id="events"></div>
+        </div>
+      </div>
+    `;
+
+      Sidebar.bindMobile();
+
+      try {
+        const data = await API.get('/dashboard/student');
+        document.getElementById('stat-total').textContent = data.stats.total_complaints || 0;
+        document.getElementById('stat-pending').textContent = data.stats.pending_complaints || 0;
+        document.getElementById('stat-resolved').textContent = data.stats.resolved_complaints || 0;
+        document.getElementById('stat-bookings').textContent = data.upcomingBookings.length;
+
+        const annDiv = document.getElementById('announcements');
+        if (data.recentAnnouncements.length === 0) {
+          UI.showEmpty(annDiv, '📢', 'No Announcements', 'There are no announcements yet.');
+        } else {
+          annDiv.innerHTML = data.recentAnnouncements.map(a => `
+            <div style="padding: var(--space-4) 0; border-bottom: 1px solid var(--gray-100);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                <strong>${UI.escape(a.title)}</strong>
+                <span class="badge badge-${a.priority}">${a.priority}</span>
+              </div>
+              <p style="color: var(--gray-500); font-size: 0.85rem;">${UI.escape(a.content.substring(0, 120))}${a.content.length > 120 ? '...' : ''}</p>
+              <small style="color: var(--gray-400); font-size: 0.75rem;">${UI.timeAgo(a.created_at)}</small>
+            </div>
+          `).join('');
+        }
+
+        const eventDiv = document.getElementById('events');
+        if (data.registeredEvents.length === 0) {
+          UI.showEmpty(eventDiv, '🎉', 'No Upcoming Events', 'You haven\'t registered for any upcoming events.');
+        } else {
+          eventDiv.innerHTML = data.registeredEvents.map(e => `
+            <div style="padding: var(--space-4) 0; border-bottom: 1px solid var(--gray-100);">
+              <strong>${UI.escape(e.title)}</strong>
+              <p style="color: var(--gray-500); font-size: 0.85rem; margin-top: 4px;">${UI.formatDateTime(e.event_date, e.event_time)} | ${UI.escape(e.venue)}</p>
+            </div>
+          `).join('');
+        }
+      } catch (err) {
+        Toast.show(err.message, 'error');
+      }
+    })();
+  </script>
+</body>
+</html>
